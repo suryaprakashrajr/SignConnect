@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignConnect — Inclusive Video Calling Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 15V9a2 2 0 0 1 2-2h1V5a1 1 0 0 1 2 0v2h2V4a1 1 0 0 1 2 0v3h2V6a1 1 0 0 1 2 0v9a4 4 0 0 1-4 4h-3a6 6 0 0 1-6-6Z" stroke="#04231F" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>SignConnect</h1>
+        <p>Video calling built for Deaf, hard-of-hearing &amp; non-verbal users</p>
+      </div>
+    </div>
+    <div class="status-pill">
+      <span class="dot" id="connDot"></span>
+      <span id="connStatus">Not connected</span>
+    </div>
+  </header>
+
+  <div class="badge-note" id="openTabNote" style="margin-bottom:18px;background:var(--amber-dim);border-color:var(--amber);">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <div><strong>Before testing with your friend:</strong> download this file (there's usually a download icon on this preview) and open it as its own tab/file in Chrome or Edge on both of your devices — not inside this chat preview. Camera/mic access is often blocked inside embedded previews. Each of you opens the file independently, then follow the 3 steps below.</div>
+  </div>
+
+  <div class="layout">
+
+    <!-- LEFT: CALL -->
+    <div>
+      <div class="panel">
+        <h2>Call</h2>
+        <p class="sub">Real-time video calling with a short, shareable call code — like a Google Meet code.</p>
+
+        <div class="video-grid">
+          <div class="video-wrap" id="localWrap">
+            <video id="localVideo" autoplay muted playsinline></video>
+            <div class="video-label"><span class="dot" style="width:6px;height:6px;background:var(--teal)"></span>You</div>
+          </div>
+          <div class="video-wrap empty" id="remoteWrap" data-empty="Waiting for the other participant to connect">
+            <video id="remoteVideo" autoplay playsinline></video>
+            <div class="video-label" id="remoteLabel" style="display:none">Participant</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="primary" id="startCamBtn">Start camera &amp; mic</button>
+          <button id="toggleMicBtn" disabled>Mute mic</button>
+          <button id="toggleCamBtn" disabled>Turn off camera</button>
+          <button class="warn ghost" id="hangupBtn" disabled>End call</button>
+        </div>
+
+        <div class="status-log" id="statusLog">Step 1: click "Start camera &amp; mic" above and allow permission when your browser asks.</div>
+
+        <div class="call-code-row">
+          <div class="call-code-card">
+            <p class="sub" style="margin-bottom:8px;">Create a call and share this code</p>
+            <div class="controls">
+              <button id="createOfferBtn" disabled>Get a call code</button>
+            </div>
+            <div class="code-display" id="myCodeDisplay">— — — — — —</div>
+            <div class="signal-row">
+              <button id="copyLocalSdpBtn" disabled>Copy code</button>
+            </div>
+          </div>
+          <div class="call-code-card">
+            <p class="sub" style="margin-bottom:8px;">Or join with a friend's code</p>
+            <input type="text" id="joinCodeInput" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters">
+            <div class="signal-row">
+              <button id="createAnswerBtn" class="primary" disabled>Join call</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="badge-note">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <div>This demo uses a free public signaling relay (PeerJS Cloud) so both of you connect in real time with a short code, instead of copy-pasting long connection data. In production this is replaced by your own signaling server + SFU (mediasoup/LiveKit) for reliability and to support group calls.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: ACCESSIBILITY -->
+    <div>
+      <div class="panel">
+        <div class="tabs" role="tablist">
+          <div class="tab active" data-tab="captions" role="tab">Live Captions</div>
+          <div class="tab" data-tab="isl" role="tab">ISL Translator</div>
+          <div class="tab" data-tab="settings" role="tab">Accessibility</div>
+        </div>
+
+        <!-- CAPTIONS TAB -->
+        <div class="tab-panel active" id="tab-captions">
+          <h2><span class="dot" id="sttDot"></span>Speech-to-text captions</h2>
+          <p class="sub">Converts your spoken audio into live text for Deaf/HH participants. Uses your browser's speech recognition engine.</p>
+          <div class="controls">
+            <button class="primary" id="sttStartBtn">Start captioning</button>
+            <button class="ghost" id="sttStopBtn" disabled>Stop</button>
+            <button class="ghost" id="sttClearBtn">Clear</button>
+          </div>
+          <div class="caption-live-readout" id="sttInterim" aria-live="polite">Captions will appear here as you speak…</div>
+          <div class="caption-feed" id="sttFeed" aria-live="polite">
+            <div class="empty-hint">No captions yet. Click "Start captioning" and speak.</div>
+          </div>
+          <div class="badge-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <div>Browser speech recognition only captures your own microphone. Captioning a remote participant's audio needs their own browser instance running this same feature, or a server-side ASR pipeline (e.g. Whisper / Google Speech) receiving audio from the SFU — noted in the architecture plan.</div>
+          </div>
+        </div>
+
+        <!-- ISL TAB -->
+        <div class="tab-panel" id="tab-isl">
+          <h2><span class="dot" id="islDot"></span>ISL / sign gesture translator</h2>
+          <p class="sub">Detects hand shape from your webcam and converts recognized signs into text + spoken audio for hearing participants.</p>
+
+          <div class="controls">
+            <button class="primary" id="islStartBtn">Start sign detection</button>
+            <button class="ghost" id="islStopBtn" disabled>Stop</button>
+            <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+              <label style="font-size:0.78rem;color:var(--muted);">Speak translation</label>
+              <label class="switch"><input type="checkbox" id="islSpeakToggle" checked><span class="slider-toggle"></span></label>
+            </div>
+          </div>
+
+          <div class="isl-cam-wrap" style="margin-top:12px;">
+            <video id="islVideo" autoplay muted playsinline></video>
+            <canvas id="islCanvas"></canvas>
+            <div class="gesture-badge" id="gestureBadge">—</div>
+          </div>
+
+          <div class="caption-feed" id="islFeed" style="margin-top:12px;height:120px;">
+            <div class="empty-hint">No signs detected yet.</div>
+          </div>
+
+          <div class="vocab-chip-row">
+            <span class="vocab-chip">👋 Open palm → "Hello"</span>
+            <span class="vocab-chip">✊ Fist → "Stop / No"</span>
+            <span class="vocab-chip">👍 Thumbs up → "Yes / Good"</span>
+            <span class="vocab-chip">👎 Thumbs down → "No / Bad"</span>
+            <span class="vocab-chip">✌️ Two fingers → "Two / Victory"</span>
+            <span class="vocab-chip">🤟 ILY sign → "I love you"</span>
+            <span class="vocab-chip">☝️ Point → "You / Attention"</span>
+          </div>
+
+          <div class="badge-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <div>This is a working proof-of-concept: it uses real hand-landmark tracking (MediaPipe Hands) and rule-based classification over a small demo vocabulary of 7 hand shapes. A production ISL system needs a trained sequence model (landmarks → transformer/LSTM) over a large ISL dataset — continuous signing, facial grammar markers, and full ISL vocabulary — as detailed in the project plan's ML architecture.</div>
+          </div>
+        </div>
+
+        <!-- SETTINGS TAB -->
+        <div class="tab-panel" id="tab-settings">
+          <h2>Accessibility settings</h2>
+          <p class="sub">Adjust the interface to suit your needs. Preferences apply instantly.</p>
+
+          <div class="settings-row">
+            <label for="contrastToggle">High contrast mode</label>
+            <label class="switch"><input type="checkbox" id="contrastToggle"><span class="slider-toggle"></span></label>
+          </div>
+          <div class="settings-row">
+            <label for="fontSizeRange">Caption text size</label>
+            <input type="range" id="fontSizeRange" min="12" max="26" value="15">
+          </div>
+          <div class="settings-row">
+            <label for="flashToggle">Flash screen on incoming call (instead of sound)</label>
+            <label class="switch"><input type="checkbox" id="flashToggle" checked><span class="slider-toggle"></span></label>
+          </div>
+          <div class="settings-row">
+            <label for="vibrateToggle">Vibrate on notification (mobile)</label>
+            <label class="switch"><input type="checkbox" id="vibrateToggle" checked><span class="slider-toggle"></span></label>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    SignConnect prototype — demonstrates the accessibility pillars from the project plan (WebRTC calling, live speech captions, ISL gesture translation) running entirely client-side.<br>
+    Camera, mic and speech-recognition permissions are used locally in your browser only — nothing is uploaded to any server in this demo.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
+<script src="js/utils.js"></script>
+<script src="js/accessibility.js"></script>
+<script src="js/webrtc.js"></script>
+<script src="js/captions.js"></script>
+<script src="js/isl.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

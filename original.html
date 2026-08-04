@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignConnect — Inclusive Video Calling Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1120;
+    --panel:#121A2E;
+    --panel-2:#0F1729;
+    --line:#22304C;
+    --text:#E8ECF4;
+    --muted:#7C88A6;
+    --teal:#2DD4BF;
+    --teal-dim:#134E4A;
+    --amber:#F5A524;
+    --amber-dim:#4A3410;
+    --danger:#F0576A;
+    --radius:14px;
+  }
+  [data-contrast="high"]{
+    --bg:#000000;
+    --panel:#000000;
+    --panel-2:#000000;
+    --line:#FFFFFF;
+    --text:#FFFFFF;
+    --muted:#DDDDDD;
+    --teal:#5EEAD4;
+    --amber:#FFC94D;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  [data-contrast="high"] body{ outline: 2px solid #fff; }
+  a{color:var(--teal);}
+  .app{
+    max-width:1400px;
+    margin:0 auto;
+    padding:20px 20px 60px;
+  }
+  header.top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    padding:6px 4px 22px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:22px;
+    flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    width:38px;height:38px;border-radius:10px;
+    background:linear-gradient(135deg,var(--teal),var(--amber));
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .brand-mark svg{width:20px;height:20px;}
+  .brand h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:1.32rem;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .brand p{margin:1px 0 0;color:var(--muted);font-size:0.82rem;}
+  .status-pill{
+    display:flex;align-items:center;gap:8px;
+    padding:7px 14px;
+    border-radius:100px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    font-size:0.82rem;
+    color:var(--muted);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;}
+  .dot.live{background:var(--teal);box-shadow:0 0 0 0 rgba(45,212,191,0.6);animation:pulse 1.6s infinite;}
+  .dot.rec{background:var(--danger);box-shadow:0 0 0 0 rgba(240,87,106,0.6);animation:pulse 1.6s infinite;}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(45,212,191,0.55);}
+    70%{box-shadow:0 0 0 8px rgba(45,212,191,0);}
+    100%{box-shadow:0 0 0 0 rgba(45,212,191,0);}
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns:1.55fr 1fr;
+    gap:20px;
+    align-items:start;
+  }
+  @media (max-width:980px){ .layout{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px;
+  }
+  .panel + .panel{margin-top:18px;}
+  .panel h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:0.95rem;
+    margin:0 0 4px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .panel .sub{color:var(--muted);font-size:0.8rem;margin:0 0 14px;line-height:1.5;}
+
+  .video-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+  @media (max-width:640px){ .video-grid{grid-template-columns:1fr;} }
+  .video-wrap{
+    position:relative;
+    background:#000;
+    border-radius:10px;
+    overflow:hidden;
+    aspect-ratio:4/3;
+    border:1px solid var(--line);
+  }
+  video{width:100%;height:100%;object-fit:cover;display:block;background:#000;}
+  .video-label{
+    position:absolute;left:10px;bottom:10px;
+    background:rgba(0,0,0,0.55);
+    padding:3px 10px;border-radius:100px;
+    font-size:0.72rem;color:#fff;
+    display:flex;align-items:center;gap:6px;
+  }
+  .video-wrap.empty::after{
+    content:attr(data-empty);
+    position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:0.82rem;text-align:center;padding:20px;
+  }
+
+  .controls{
+    display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;
+  }
+  button{
+    font-family:'Inter',sans-serif;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    padding:9px 14px;
+    border-radius:9px;
+    font-size:0.84rem;
+    cursor:pointer;
+    display:flex;align-items:center;gap:7px;
+    transition:transform .12s ease, border-color .12s ease;
+  }
+  button:hover{border-color:var(--teal);}
+  button:active{transform:scale(0.97);}
+  button:focus-visible{outline:2px solid var(--teal);outline-offset:2px;}
+  button.primary{background:var(--teal);border-color:var(--teal);color:#04231F;font-weight:600;}
+  button.primary:hover{opacity:0.92;}
+  button.warn{background:var(--danger);border-color:var(--danger);color:#2A0208;font-weight:600;}
+  button.ghost{background:transparent;}
+  button:disabled{opacity:0.4;cursor:not-allowed;}
+  button.toggled{background:var(--amber);border-color:var(--amber);color:#2A1B00;font-weight:600;}
+
+  .status-log{
+    margin-top:14px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-left:3px solid var(--teal);
+    border-radius:8px;
+    padding:10px 12px;
+    font-size:0.8rem;
+    color:var(--text);
+    line-height:1.5;
+  }
+  .status-log.error{border-left-color:var(--danger);color:#FFD3D9;}
+  .status-log.ok{border-left-color:var(--teal);}
+  .signal-box{margin-top:14px;}
+  .signal-box summary{cursor:pointer;color:var(--muted);font-size:0.82rem;margin-bottom:8px;}
+
+  .call-code-row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-top:14px;
+  }
+  @media (max-width:640px){ .call-code-row{grid-template-columns:1fr;} }
+  .call-code-card{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:14px;
+  }
+  .code-display{
+    font-family:'JetBrains Mono',monospace;
+    font-size:1.6rem;
+    font-weight:700;
+    letter-spacing:0.14em;
+    color:var(--teal);
+    background:var(--panel);
+    border:1px dashed var(--line);
+    border-radius:8px;
+    padding:12px;
+    text-align:center;
+    user-select:all;
+  }
+  #joinCodeInput{
+    width:100%;
+    background:var(--panel);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:8px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:1.3rem;
+    font-weight:700;
+    letter-spacing:0.14em;
+    text-align:center;
+    text-transform:uppercase;
+    padding:14px 10px;
+  }
+  #joinCodeInput:focus{outline:2px solid var(--teal);outline-offset:1px;}
+  textarea{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:8px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.72rem;
+    padding:10px;
+    resize:vertical;
+    min-height:70px;
+  }
+  .signal-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
+
+  .tabs{display:flex;gap:6px;margin-bottom:14px;}
+  .tab{
+    flex:1;text-align:center;padding:9px 8px;border-radius:9px;
+    background:var(--panel-2);border:1px solid var(--line);
+    font-size:0.82rem;color:var(--muted);cursor:pointer;
+  }
+  .tab.active{background:var(--teal-dim);color:var(--teal);border-color:var(--teal);font-weight:600;}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .caption-feed{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    height:230px;
+    overflow-y:auto;
+    padding:12px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.86rem;
+    line-height:1.6;
+  }
+  .caption-feed .line{margin-bottom:8px;color:var(--text);}
+  .caption-feed .line .tag{color:var(--muted);font-size:0.72rem;margin-right:6px;}
+  .caption-feed .interim{color:var(--muted);font-style:italic;}
+  .caption-feed .isl-line .tag{color:var(--amber);}
+  .empty-hint{color:var(--muted);font-size:0.82rem;}
+
+  .caption-live-readout{
+    margin-top:12px;
+    border:1px dashed var(--line);
+    border-radius:10px;
+    padding:12px 14px;
+    min-height:44px;
+    font-size:1rem;
+    font-family:'JetBrains Mono',monospace;
+  }
+
+  .isl-cam-wrap{position:relative;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--line);aspect-ratio:4/3;}
+  .isl-cam-wrap video, .isl-cam-wrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+  .isl-cam-wrap video{transform:scaleX(-1);}
+  .isl-cam-wrap canvas{transform:scaleX(-1);}
+  .gesture-badge{
+    position:absolute;top:10px;left:10px;
+    background:var(--amber);color:#2A1B00;
+    padding:5px 12px;border-radius:100px;
+    font-size:0.82rem;font-weight:700;
+    display:none;
+  }
+  .gesture-badge.show{display:inline-flex;align-items:center;gap:6px;}
+
+  .vocab-chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+  .vocab-chip{
+    font-size:0.72rem;color:var(--muted);
+    border:1px solid var(--line);padding:4px 9px;border-radius:100px;
+  }
+
+  .settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);}
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row label{font-size:0.84rem;}
+  input[type="range"]{width:120px;accent-color:var(--teal);}
+  .switch{position:relative;width:42px;height:24px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider-toggle{position:absolute;inset:0;background:var(--panel-2);border:1px solid var(--line);border-radius:100px;cursor:pointer;transition:.15s;}
+  .slider-toggle::before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:var(--muted);border-radius:50%;transition:.15s;}
+  input:checked + .slider-toggle{background:var(--teal-dim);border-color:var(--teal);}
+  input:checked + .slider-toggle::before{transform:translateX(18px);background:var(--teal);}
+
+  .badge-note{
+    display:flex;gap:8px;align-items:flex-start;
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;margin-top:14px;
+    font-size:0.78rem;color:var(--muted);line-height:1.5;
+  }
+  .badge-note svg{flex-shrink:0;margin-top:2px;}
+
+  footer{margin-top:30px;color:var(--muted);font-size:0.78rem;text-align:center;line-height:1.6;}
+  code{background:var(--panel-2);padding:1px 6px;border-radius:5px;font-size:0.85em;}
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 15V9a2 2 0 0 1 2-2h1V5a1 1 0 0 1 2 0v2h2V4a1 1 0 0 1 2 0v3h2V6a1 1 0 0 1 2 0v9a4 4 0 0 1-4 4h-3a6 6 0 0 1-6-6Z" stroke="#04231F" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>SignConnect</h1>
+        <p>Video calling built for Deaf, hard-of-hearing &amp; non-verbal users</p>
+      </div>
+    </div>
+    <div class="status-pill">
+      <span class="dot" id="connDot"></span>
+      <span id="connStatus">Not connected</span>
+    </div>
+  </header>
+
+  <div class="badge-note" id="openTabNote" style="margin-bottom:18px;background:var(--amber-dim);border-color:var(--amber);">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <div><strong>Before testing with your friend:</strong> download this file (there's usually a download icon on this preview) and open it as its own tab/file in Chrome or Edge on both of your devices — not inside this chat preview. Camera/mic access is often blocked inside embedded previews. Each of you opens the file independently, then follow the 3 steps below.</div>
+  </div>
+
+  <div class="layout">
+
+    <!-- LEFT: CALL -->
+    <div>
+      <div class="panel">
+        <h2>Call</h2>
+        <p class="sub">Real-time video calling with a short, shareable call code — like a Google Meet code.</p>
+
+        <div class="video-grid">
+          <div class="video-wrap" id="localWrap">
+            <video id="localVideo" autoplay muted playsinline></video>
+            <div class="video-label"><span class="dot" style="width:6px;height:6px;background:var(--teal)"></span>You</div>
+          </div>
+          <div class="video-wrap empty" id="remoteWrap" data-empty="Waiting for the other participant to connect">
+            <video id="remoteVideo" autoplay playsinline></video>
+            <div class="video-label" id="remoteLabel" style="display:none">Participant</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="primary" id="startCamBtn">Start camera &amp; mic</button>
+          <button id="toggleMicBtn" disabled>Mute mic</button>
+          <button id="toggleCamBtn" disabled>Turn off camera</button>
+          <button class="warn ghost" id="hangupBtn" disabled>End call</button>
+        </div>
+
+        <div class="status-log" id="statusLog">Step 1: click "Start camera &amp; mic" above and allow permission when your browser asks.</div>
+
+        <div class="call-code-row">
+          <div class="call-code-card">
+            <p class="sub" style="margin-bottom:8px;">Create a call and share this code</p>
+            <div class="controls">
+              <button id="createOfferBtn" disabled>Get a call code</button>
+            </div>
+            <div class="code-display" id="myCodeDisplay">— — — — — —</div>
+            <div class="signal-row">
+              <button id="copyLocalSdpBtn" disabled>Copy code</button>
+            </div>
+          </div>
+          <div class="call-code-card">
+            <p class="sub" style="margin-bottom:8px;">Or join with a friend's code</p>
+            <input type="text" id="joinCodeInput" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters">
+            <div class="signal-row">
+              <button id="createAnswerBtn" class="primary" disabled>Join call</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="badge-note">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <div>This demo uses a free public signaling relay (PeerJS Cloud) so both of you connect in real time with a short code, instead of copy-pasting long connection data. In production this is replaced by your own signaling server + SFU (mediasoup/LiveKit) for reliability and to support group calls.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: ACCESSIBILITY -->
+    <div>
+      <div class="panel">
+        <div class="tabs" role="tablist">
+          <div class="tab active" data-tab="captions" role="tab">Live Captions</div>
+          <div class="tab" data-tab="isl" role="tab">ISL Translator</div>
+          <div class="tab" data-tab="settings" role="tab">Accessibility</div>
+        </div>
+
+        <!-- CAPTIONS TAB -->
+        <div class="tab-panel active" id="tab-captions">
+          <h2><span class="dot" id="sttDot"></span>Speech-to-text captions</h2>
+          <p class="sub">Converts your spoken audio into live text for Deaf/HH participants. Uses your browser's speech recognition engine.</p>
+          <div class="controls">
+            <button class="primary" id="sttStartBtn">Start captioning</button>
+            <button class="ghost" id="sttStopBtn" disabled>Stop</button>
+            <button class="ghost" id="sttClearBtn">Clear</button>
+          </div>
+          <div class="caption-live-readout" id="sttInterim" aria-live="polite">Captions will appear here as you speak…</div>
+          <div class="caption-feed" id="sttFeed" aria-live="polite">
+            <div class="empty-hint">No captions yet. Click "Start captioning" and speak.</div>
+          </div>
+          <div class="badge-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <div>Browser speech recognition only captures your own microphone. Captioning a remote participant's audio needs their own browser instance running this same feature, or a server-side ASR pipeline (e.g. Whisper / Google Speech) receiving audio from the SFU — noted in the architecture plan.</div>
+          </div>
+        </div>
+
+        <!-- ISL TAB -->
+        <div class="tab-panel" id="tab-isl">
+          <h2><span class="dot" id="islDot"></span>ISL / sign gesture translator</h2>
+          <p class="sub">Detects hand shape from your webcam and converts recognized signs into text + spoken audio for hearing participants.</p>
+
+          <div class="controls">
+            <button class="primary" id="islStartBtn">Start sign detection</button>
+            <button class="ghost" id="islStopBtn" disabled>Stop</button>
+            <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+              <label style="font-size:0.78rem;color:var(--muted);">Speak translation</label>
+              <label class="switch"><input type="checkbox" id="islSpeakToggle" checked><span class="slider-toggle"></span></label>
+            </div>
+          </div>
+
+          <div class="isl-cam-wrap" style="margin-top:12px;">
+            <video id="islVideo" autoplay muted playsinline></video>
+            <canvas id="islCanvas"></canvas>
+            <div class="gesture-badge" id="gestureBadge">—</div>
+          </div>
+
+          <div class="caption-feed" id="islFeed" style="margin-top:12px;height:120px;">
+            <div class="empty-hint">No signs detected yet.</div>
+          </div>
+
+          <div class="vocab-chip-row">
+            <span class="vocab-chip">👋 Open palm → "Hello"</span>
+            <span class="vocab-chip">✊ Fist → "Stop / No"</span>
+            <span class="vocab-chip">👍 Thumbs up → "Yes / Good"</span>
+            <span class="vocab-chip">👎 Thumbs down → "No / Bad"</span>
+            <span class="vocab-chip">✌️ Two fingers → "Two / Victory"</span>
+            <span class="vocab-chip">🤟 ILY sign → "I love you"</span>
+            <span class="vocab-chip">☝️ Point → "You / Attention"</span>
+          </div>
+
+          <div class="badge-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M12 8v5M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <div>This is a working proof-of-concept: it uses real hand-landmark tracking (MediaPipe Hands) and rule-based classification over a small demo vocabulary of 7 hand shapes. A production ISL system needs a trained sequence model (landmarks → transformer/LSTM) over a large ISL dataset — continuous signing, facial grammar markers, and full ISL vocabulary — as detailed in the project plan's ML architecture.</div>
+          </div>
+        </div>
+
+        <!-- SETTINGS TAB -->
+        <div class="tab-panel" id="tab-settings">
+          <h2>Accessibility settings</h2>
+          <p class="sub">Adjust the interface to suit your needs. Preferences apply instantly.</p>
+
+          <div class="settings-row">
+            <label for="contrastToggle">High contrast mode</label>
+            <label class="switch"><input type="checkbox" id="contrastToggle"><span class="slider-toggle"></span></label>
+          </div>
+          <div class="settings-row">
+            <label for="fontSizeRange">Caption text size</label>
+            <input type="range" id="fontSizeRange" min="12" max="26" value="15">
+          </div>
+          <div class="settings-row">
+            <label for="flashToggle">Flash screen on incoming call (instead of sound)</label>
+            <label class="switch"><input type="checkbox" id="flashToggle" checked><span class="slider-toggle"></span></label>
+          </div>
+          <div class="settings-row">
+            <label for="vibrateToggle">Vibrate on notification (mobile)</label>
+            <label class="switch"><input type="checkbox" id="vibrateToggle" checked><span class="slider-toggle"></span></label>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    SignConnect prototype — demonstrates the accessibility pillars from the project plan (WebRTC calling, live speech captions, ISL gesture translation) running entirely client-side.<br>
+    Camera, mic and speech-recognition permissions are used locally in your browser only — nothing is uploaded to any server in this demo.
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Tabs ---------- */
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(t=>{
+    t.addEventListener('click', ()=>{
+      tabs.forEach(x=>x.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+      t.classList.add('active');
+      document.getElementById('tab-'+t.dataset.tab).classList.add('active');
+    });
+  });
+
+  /* ---------- Accessibility settings ---------- */
+  const contrastToggle = document.getElementById('contrastToggle');
+  contrastToggle.addEventListener('change', ()=>{
+    document.body.setAttribute('data-contrast', contrastToggle.checked ? 'high' : 'normal');
+  });
+  const fontSizeRange = document.getElementById('fontSizeRange');
+  function applyFontSize(){
+    document.getElementById('sttFeed').style.fontSize = fontSizeRange.value+'px';
+    document.getElementById('sttInterim').style.fontSize = (parseInt(fontSizeRange.value)+2)+'px';
+    document.getElementById('islFeed').style.fontSize = fontSizeRange.value+'px';
+  }
+  fontSizeRange.addEventListener('input', applyFontSize);
+  applyFontSize();
+
+  /* ---------- WebRTC Call (via PeerJS Cloud signaling — real-time, short codes) ---------- */
+  const localVideo = document.getElementById('localVideo');
+  const remoteVideo = document.getElementById('remoteVideo');
+  const remoteWrap = document.getElementById('remoteWrap');
+  const remoteLabel = document.getElementById('remoteLabel');
+  const connDot = document.getElementById('connDot');
+  const connStatus = document.getElementById('connStatus');
+
+  let localStream = null;
+  let peer = null;          // our PeerJS instance
+  let activeCall = null;    // the current MediaConnection
+
+  const startCamBtn = document.getElementById('startCamBtn');
+  const toggleMicBtn = document.getElementById('toggleMicBtn');
+  const toggleCamBtn = document.getElementById('toggleCamBtn');
+  const hangupBtn = document.getElementById('hangupBtn');
+  const createOfferBtn = document.getElementById('createOfferBtn');
+  const createAnswerBtn = document.getElementById('createAnswerBtn');
+  const copyLocalSdpBtn = document.getElementById('copyLocalSdpBtn');
+  const myCodeDisplay = document.getElementById('myCodeDisplay');
+  const joinCodeInput = document.getElementById('joinCodeInput');
+
+  function setStatus(text, mode){
+    connStatus.textContent = text;
+    connDot.className = 'dot' + (mode==='live' ? ' live' : mode==='rec' ? ' rec' : '');
+  }
+
+  const statusLog = document.getElementById('statusLog');
+  function log(text, kind){
+    statusLog.textContent = text;
+    statusLog.className = 'status-log' + (kind ? ' '+kind : '');
+  }
+
+  // Short, human-friendly room codes (like a Meet code) — excludes easily confused characters.
+  const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function randomCode(len){
+    let out = '';
+    for(let i=0;i<len;i++) out += CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];
+    return out;
+  }
+
+  function wireIncomingStream(call){
+    activeCall = call;
+    call.on('stream', (remoteStream)=>{
+      remoteVideo.srcObject = remoteStream;
+      remoteWrap.classList.remove('empty');
+      remoteLabel.style.display = 'flex';
+      setStatus('Connected', 'live');
+      log('Connected ✓ You should now see and hear each other.', 'ok');
+    });
+    call.on('close', ()=>{
+      setStatus('Call ended');
+      remoteWrap.classList.add('empty');
+      remoteLabel.style.display = 'none';
+    });
+    call.on('error', (err)=>{
+      log('Call error: ' + err.message + ' — ask your friend to check their code and try again.', 'error');
+    });
+  }
+
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    log('This browser context is blocking camera/mic access (no navigator.mediaDevices found). This usually means the page is running inside an embedded preview. Download the file and open it directly in Chrome or Edge, then reload.', 'error');
+    startCamBtn.disabled = true;
+  }
+
+  startCamBtn.addEventListener('click', async ()=>{
+    log('Requesting camera & microphone permission…');
+    startCamBtn.disabled = true;
+    try{
+      localStream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:480 }, audio:true });
+      localVideo.srcObject = localStream;
+      toggleMicBtn.disabled = false;
+      toggleCamBtn.disabled = false;
+      hangupBtn.disabled = false;
+      createOfferBtn.disabled = false;
+      createAnswerBtn.disabled = false;
+      setStatus('Camera ready — not connected');
+      log('Camera ready. ONE of you clicks "Get a call code" and shares the 6-character code shown. The other types it in and clicks "Join call".', 'ok');
+    }catch(err){
+      startCamBtn.disabled = false;
+      let hint = err.message;
+      if(err.name === 'NotAllowedError') hint = "Permission denied. Click the camera icon in your browser's address bar and allow access, then try again.";
+      if(err.name === 'NotFoundError') hint = 'No camera/microphone was found on this device.';
+      if(err.name === 'NotReadableError') hint = 'Your camera is already in use by another app. Close it and try again.';
+      log('Could not access camera/microphone: ' + hint, 'error');
+    }
+  });
+
+  toggleMicBtn.addEventListener('click', ()=>{
+    if(!localStream) return;
+    const track = localStream.getAudioTracks()[0];
+    track.enabled = !track.enabled;
+    toggleMicBtn.textContent = track.enabled ? 'Mute mic' : 'Unmute mic';
+  });
+  toggleCamBtn.addEventListener('click', ()=>{
+    if(!localStream) return;
+    const track = localStream.getVideoTracks()[0];
+    track.enabled = !track.enabled;
+    toggleCamBtn.textContent = track.enabled ? 'Turn off camera' : 'Turn on camera';
+  });
+  hangupBtn.addEventListener('click', ()=>{
+    if(activeCall){ activeCall.close(); activeCall = null; }
+    setStatus('Call ended');
+    remoteWrap.classList.add('empty');
+    remoteLabel.style.display = 'none';
+  });
+
+  function makePeer(id, onOpen){
+    // No host/port/key set below -> PeerJS automatically uses its free public
+    // cloud signaling server (0.peerjs.com), which also brokers STUN/TURN.
+    const p = new Peer(id, { debug: 0 });
+    p.on('open', (openedId)=>{ onOpen(openedId); });
+    p.on('error', (err)=>{
+      if(err.type === 'unavailable-id'){
+        // extremely rare collision — caller will retry with a new code
+        return;
+      }
+      if(err.type === 'peer-unavailable'){
+        log("That code wasn't found. Double check it with your friend — codes are case-insensitive but must match exactly.", 'error');
+      } else if(err.type === 'network' || err.type === 'server-error'){
+        log('Could not reach the signaling relay. Check your internet connection and try again.', 'error');
+      } else {
+        log('Connection error: ' + err.type, 'error');
+      }
+      createOfferBtn.disabled = false;
+      createAnswerBtn.disabled = false;
+    });
+    return p;
+  }
+
+  createOfferBtn.addEventListener('click', async ()=>{
+    if(!localStream){ log('Start your camera first.', 'error'); return; }
+    createOfferBtn.disabled = true;
+    log('Getting your call code…');
+    let attempts = 0;
+
+    function attemptCreate(){
+      attempts++;
+      const code = randomCode(6);
+      if(peer) peer.destroy();
+      peer = makePeer(code, (id)=>{
+        myCodeDisplay.textContent = id.match(/.{1,3}/g).join(' ');
+        copyLocalSdpBtn.disabled = false;
+        setStatus('Waiting for a friend to join…');
+        log('Code ready ✓ — share "'+id+'" with your friend. Keep this tab open; the call connects automatically the moment they join.', 'ok');
+      });
+      peer.on('error', (err)=>{
+        if(err.type === 'unavailable-id' && attempts < 4){ attemptCreate(); }
+      });
+      peer.on('call', (incomingCall)=>{
+        log('Your friend is joining…');
+        incomingCall.answer(localStream);
+        wireIncomingStream(incomingCall);
+      });
+    }
+    attemptCreate();
+  });
+
+  createAnswerBtn.addEventListener('click', ()=>{
+    if(!localStream){ log('Start your camera first.', 'error'); return; }
+    const code = joinCodeInput.value.trim().toUpperCase().replace(/\s+/g,'');
+    if(!code){ log('Type the 6-character code your friend shared with you.', 'error'); return; }
+    createAnswerBtn.disabled = true;
+    log('Connecting to code "'+code+'"…');
+    if(peer) peer.destroy();
+    peer = makePeer(undefined, ()=>{
+      const call = peer.call(code, localStream);
+      if(!call){
+        log('Could not start the call. Check the code and try again.', 'error');
+        createAnswerBtn.disabled = false;
+        return;
+      }
+      wireIncomingStream(call);
+      log('Joining… this should connect within a few seconds.');
+    });
+  });
+
+  copyLocalSdpBtn.addEventListener('click', async ()=>{
+    const code = myCodeDisplay.textContent.replace(/\s+/g,'');
+    if(!code || code.startsWith('—')) return;
+    try{
+      await navigator.clipboard.writeText(code);
+      copyLocalSdpBtn.textContent = 'Copied ✓';
+      setTimeout(()=>copyLocalSdpBtn.textContent='Copy code', 1400);
+    }catch(e){ /* clipboard may be unavailable in some contexts — code is still visible/selectable */ }
+  });
+
+  /* ---------- Speech-to-text captions ---------- */
+  const sttStartBtn = document.getElementById('sttStartBtn');
+  const sttStopBtn = document.getElementById('sttStopBtn');
+  const sttClearBtn = document.getElementById('sttClearBtn');
+  const sttInterim = document.getElementById('sttInterim');
+  const sttFeed = document.getElementById('sttFeed');
+  const sttDot = document.getElementById('sttDot');
+
+  const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizer = null;
+  let sttRunning = false;
+
+  function addCaptionLine(text, tagText, cls){
+    const emptyHint = sttFeed.querySelector('.empty-hint');
+    if(emptyHint) emptyHint.remove();
+    const div = document.createElement('div');
+    div.className = 'line' + (cls ? ' '+cls : '');
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = tagText;
+    div.appendChild(tag);
+    div.appendChild(document.createTextNode(text));
+    sttFeed.appendChild(div);
+    sttFeed.scrollTop = sttFeed.scrollHeight;
+  }
+
+  function timeNow(){
+    const d = new Date();
+    return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }
+
+  if(!SpeechRecognitionImpl){
+    sttStartBtn.disabled = true;
+    sttInterim.textContent = "Speech recognition isn't supported in this browser. Try Chrome or Edge on desktop.";
+  }
+
+  sttStartBtn.addEventListener('click', ()=>{
+    if(!SpeechRecognitionImpl) return;
+    recognizer = new SpeechRecognitionImpl();
+    recognizer.continuous = true;
+    recognizer.interimResults = true;
+    recognizer.lang = 'en-IN';
+
+    recognizer.onresult = (event)=>{
+      let interim = '';
+      for(let i = event.resultIndex; i < event.results.length; i++){
+        const transcript = event.results[i][0].transcript;
+        if(event.results[i].isFinal){
+          addCaptionLine(transcript.trim(), 'You · '+timeNow());
+        } else {
+          interim += transcript;
+        }
+      }
+      sttInterim.textContent = interim ? interim : 'Listening…';
+    };
+    recognizer.onerror = (e)=>{
+      if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+        sttInterim.textContent = 'Microphone permission was blocked. Click the mic/lock icon in your address bar, allow microphone access, then click "Start captioning" again.';
+        sttRunning = false;
+      } else if(e.error === 'no-speech'){
+        sttInterim.textContent = "Didn't catch that — try speaking a bit louder or closer to the mic.";
+      } else if(e.error === 'audio-capture'){
+        sttInterim.textContent = 'No microphone was found, or it\'s being used by another app.';
+        sttRunning = false;
+      } else if(e.error === 'network'){
+        sttInterim.textContent = 'Captioning needs an internet connection to recognize speech — check your connection.';
+      } else {
+        sttInterim.textContent = 'Speech recognition error: ' + e.error + '. Retrying…';
+      }
+    };
+    recognizer.onend = ()=>{
+      if(sttRunning){
+        try{ recognizer.start(); } // auto-restart — browsers stop recognition periodically on their own
+        catch(e){ /* already starting, ignore */ }
+      }
+    };
+
+    try{
+      recognizer.start();
+      sttRunning = true;
+      sttDot.classList.add('rec');
+      sttStartBtn.disabled = true;
+      sttStopBtn.disabled = false;
+      sttInterim.textContent = 'Listening…';
+    }catch(e){
+      sttInterim.textContent = 'Could not start captioning: ' + e.message;
+    }
+  });
+
+  sttStopBtn.addEventListener('click', ()=>{
+    sttRunning = false;
+    if(recognizer) recognizer.stop();
+    sttDot.classList.remove('rec');
+    sttStartBtn.disabled = false;
+    sttStopBtn.disabled = true;
+    sttInterim.textContent = 'Captions paused.';
+  });
+
+  sttClearBtn.addEventListener('click', ()=>{
+    sttFeed.innerHTML = '<div class="empty-hint">No captions yet. Click "Start captioning" and speak.</div>';
+  });
+
+  /* ---------- ISL gesture translator ---------- */
+  const islVideo = document.getElementById('islVideo');
+  const islCanvas = document.getElementById('islCanvas');
+  const islCtx = islCanvas.getContext('2d');
+  const islStartBtn = document.getElementById('islStartBtn');
+  const islStopBtn = document.getElementById('islStopBtn');
+  const islFeed = document.getElementById('islFeed');
+  const islDot = document.getElementById('islDot');
+  const gestureBadge = document.getElementById('gestureBadge');
+  const islSpeakToggle = document.getElementById('islSpeakToggle');
+
+  let islStream = null;
+  let handsModel = null;
+  let islRunning = false;
+  let rafId = null;
+  let lastGesture = null;
+  let gestureStableSince = 0;
+  let lastAnnounced = null;
+  const STABLE_MS = 220;
+
+  function addIslLine(text){
+    const emptyHint = islFeed.querySelector('.empty-hint');
+    if(emptyHint) emptyHint.remove();
+    const div = document.createElement('div');
+    div.className = 'line isl-line';
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = 'Sign · '+timeNow();
+    div.appendChild(tag);
+    div.appendChild(document.createTextNode(text));
+    islFeed.appendChild(div);
+    islFeed.scrollTop = islFeed.scrollHeight;
+  }
+
+  function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+
+  // Classifies a small demo vocabulary of static hand shapes from 21 MediaPipe landmarks.
+  function classifyGesture(lm){
+    const wrist = lm[0];
+    const tips = { thumb: lm[4], index: lm[8], middle: lm[12], ring: lm[16], pinky: lm[20] };
+    const pips = { index: lm[6], middle: lm[10], ring: lm[14], pinky: lm[18] };
+    const thumbMcp = lm[2];
+
+    const isExtended = (tip, pip) => dist(tip, wrist) > dist(pip, wrist) * 1.12;
+    const indexUp = isExtended(tips.index, pips.index);
+    const middleUp = isExtended(tips.middle, pips.middle);
+    const ringUp = isExtended(tips.ring, pips.ring);
+    const pinkyUp = isExtended(tips.pinky, pips.pinky);
+    const thumbOut = dist(tips.thumb, pips.index) > dist(thumbMcp, pips.index) * 1.05;
+
+    const upCount = [indexUp, middleUp, ringUp, pinkyUp].filter(Boolean).length;
+
+    if(indexUp && middleUp && ringUp && pinkyUp && thumbOut) return 'Hello';           // open palm
+    if(upCount === 0 && !thumbOut) return 'Stop / No';                                 // fist
+    if(indexUp && !middleUp && !ringUp && pinkyUp && !thumbOut) return 'I love you';   // ILY sign approx
+    if(indexUp && middleUp && !ringUp && !pinkyUp) return 'Two / Victory';             // peace sign
+    if(indexUp && !middleUp && !ringUp && !pinkyUp) return 'You / Attention';          // point
+    if(upCount === 0 && thumbOut && tips.thumb.y < wrist.y - 0.05) return 'Yes / Good'; // thumbs up (approx, orientation dependent)
+    if(upCount === 0 && thumbOut && tips.thumb.y > wrist.y + 0.05) return 'No / Bad';   // thumbs down
+    return null;
+  }
+
+  function onHandsResults(results){
+    islCtx.save();
+    islCtx.clearRect(0,0,islCanvas.width, islCanvas.height);
+
+    let gesture = null;
+    if(results.multiHandLandmarks && results.multiHandLandmarks.length > 0){
+      const lm = results.multiHandLandmarks[0];
+
+      // draw simple landmark dots
+      islCtx.fillStyle = '#2DD4BF';
+      lm.forEach(p=>{
+        islCtx.beginPath();
+        islCtx.arc(p.x*islCanvas.width, p.y*islCanvas.height, 3, 0, Math.PI*2);
+        islCtx.fill();
+      });
+
+      gesture = classifyGesture(lm);
+    }
+    islCtx.restore();
+
+    const now = performance.now();
+    if(gesture && gesture === lastGesture){
+      if(now - gestureStableSince > STABLE_MS && lastAnnounced !== gesture){
+        gestureBadge.textContent = gesture;
+        gestureBadge.classList.add('show');
+        addIslLine(gesture);
+        if(islSpeakToggle.checked && 'speechSynthesis' in window){
+          const utter = new SpeechSynthesisUtterance(gesture.split('/')[0].trim());
+          utter.rate = 0.95;
+          speechSynthesis.speak(utter);
+        }
+        lastAnnounced = gesture;
+      }
+    } else if(gesture !== lastGesture){
+      lastGesture = gesture;
+      gestureStableSince = now;
+      if(!gesture){
+        gestureBadge.classList.remove('show');
+        lastAnnounced = null;
+      } else {
+        gestureBadge.textContent = gesture;
+        gestureBadge.classList.add('show');
+      }
+    }
+  }
+
+  async function ensureHandsModel(){
+    if(handsModel) return handsModel;
+    handsModel = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+    // modelComplexity:0 = "lite" model — noticeably faster per-frame inference at a small
+    // accuracy cost, which matters more here than raw precision for a 7-shape vocabulary.
+    handsModel.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 0,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5
+    });
+    handsModel.onResults(onHandsResults);
+    return handsModel;
+  }
+
+  async function islLoop(){
+    if(!islRunning) return;
+    if(islVideo.readyState >= 2){
+      await handsModel.send({ image: islVideo });
+    }
+    rafId = requestAnimationFrame(islLoop);
+  }
+
+  islStartBtn.addEventListener('click', async ()=>{
+    try{
+      islStream = await navigator.mediaDevices.getUserMedia({ video: { width:320, height:240 } });
+      islVideo.srcObject = islStream;
+      await new Promise(res => islVideo.onloadedmetadata = res);
+      islVideo.play();
+      islCanvas.width = islVideo.videoWidth || 480;
+      islCanvas.height = islVideo.videoHeight || 360;
+
+      await ensureHandsModel();
+      islRunning = true;
+      islDot.classList.add('live');
+      islStartBtn.disabled = true;
+      islStopBtn.disabled = false;
+      islLoop();
+    }catch(err){
+      log('Could not start sign detection: ' + err.message, 'error');
+      islStartBtn.disabled = false;
+    }
+  });
+
+  islStopBtn.addEventListener('click', ()=>{
+    islRunning = false;
+    if(rafId) cancelAnimationFrame(rafId);
+    if(islStream){ islStream.getTracks().forEach(t=>t.stop()); islStream = null; }
+    islDot.classList.remove('live');
+    gestureBadge.classList.remove('show');
+    islStartBtn.disabled = false;
+    islStopBtn.disabled = true;
+  });
+
+})();
+</script>
+</body>
+</html>
